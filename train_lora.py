@@ -76,7 +76,12 @@ def main():
     tokenizer.padding_side = "right"
 
     print(f"[1/4] 加载模型 {args.model_path} (use_4bit={args.use_4bit})")
-    load_kwargs = dict(device_map="auto", trust_remote_code=True, dtype=torch.bfloat16 if bf16_ok else torch.float16)
+    load_kwargs = dict(
+        device_map="auto",
+        trust_remote_code=True,
+        dtype=torch.bfloat16 if bf16_ok else torch.float16,
+        use_kernels=False,  # transformers 5.x 默认联网拉 Hub kernels，离线/内网环境会报 trust 错误
+    )
     if args.use_4bit:
         load_kwargs["quantization_config"] = BitsAndBytesConfig(
             load_in_4bit=True,
@@ -141,6 +146,8 @@ def main():
         data_collator=DataCollatorForSeq2Seq(tokenizer, padding=True, label_pad_token_id=-100),
     )
     trainer.train()
+    last_log = trainer.state.log_history[-1]
+    peak_gb = round(torch.cuda.max_memory_allocated() / 2**30, 2) if torch.cuda.is_available() else None
 
     print("[4/4] 保存 LoRA 适配器")
     os.makedirs(args.output_dir, exist_ok=True)
@@ -158,13 +165,16 @@ def main():
                 "batch_size": args.batch_size,
                 "grad_accum": args.grad_accum,
                 "samples": len(ds),
-                "final_loss": trainer.state.log_history[-1].get("train_loss"),
+                "final_loss": last_log.get("train_loss"),
+                "train_runtime_s": last_log.get("train_runtime"),
+                "peak_mem_gb": peak_gb,
             },
             f,
             ensure_ascii=False,
             indent=2,
         )
     print("完成，适配器已保存到", args.output_dir)
+    print(f"训练耗时 {last_log.get('train_runtime')} s, 显存峰值 {peak_gb} GB, 最终 loss {last_log.get('train_loss')}")
 
 
 if __name__ == "__main__":

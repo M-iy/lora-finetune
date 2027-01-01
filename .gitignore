@@ -1,3 +1,9 @@
-outputs/
+# 训练产物：权重与 checkpoint 不入库，只保留轻量结果文件
+outputs/*
+!outputs/lora-cs/
+outputs/lora-cs/*
+!outputs/lora-cs/adapter_config.json
+!outputs/lora-cs/train_summary.json
+!outputs/eval_result.json
 __pycache__/
 *.pyc

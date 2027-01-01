@@ -13,7 +13,9 @@ def load_base(model_path, dtype=None):
         tokenizer.pad_token = tokenizer.eos_token
     if dtype is None:
         dtype = torch.bfloat16 if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else torch.float32
-    model = AutoModelForCausalLM.from_pretrained(model_path, trust_remote_code=True, dtype=dtype)
+    model = AutoModelForCausalLM.from_pretrained(
+        model_path, trust_remote_code=True, dtype=dtype, use_kernels=False
+    )
     model = model.to("cuda" if torch.cuda.is_available() else "cpu")
     model.eval()
     return tokenizer, model
